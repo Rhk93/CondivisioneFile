@@ -3,6 +3,12 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#0d2230">
+<meta name="apple-mobile-web-app-title" content="Lancia File">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <title>Lancia File</title>
 <style>
 :root{--bg:#0d2230;--bg2:#123246;--ink:#eef7fb;--mut:#94b6c6;--acc:#ff6a3d;--ok:#37d39a;--line:#21485d;--card:#fff;--cardink:#0d2230}
@@ -30,6 +36,12 @@
 [data-s=giocoso] button:not(.dev):active{transform:translate(.15rem,.15rem);box-shadow:.1rem .1rem 0 var(--ink)}
 [data-s=giocoso] h1{font-size:2rem;color:var(--acc)}
 [data-s=giocoso] .dev .ic{border:3px solid var(--ink)}
+summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;min-height:2.75rem}
+summary::-webkit-details-marker{display:none}
+summary h2{margin:0}
+summary::after{content:"";width:.6rem;height:.6rem;border-right:2px solid var(--mut);border-bottom:2px solid var(--mut);transform:rotate(45deg);transition:transform .2s;margin-right:.4rem}
+details[open] summary::after{transform:rotate(-135deg)}
+details[open] summary{margin-bottom:.5rem}
 .sw{display:flex;flex-wrap:wrap;gap:.5rem}
 .sw button{padding:.4rem .8rem .4rem .5rem}
 .sw button[aria-pressed=true]{border-color:var(--acc);box-shadow:0 0 0 2px var(--acc)}
@@ -93,7 +105,7 @@ footer{text-align:center;color:var(--mut);font-size:.8rem;margin-top:1.5rem}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style></head><body>
 <main>
-<header><h1>Lancia File</h1><div class="zoom"><button id="tb" aria-label="Temi e stili">Temi</button><button id="zm" aria-label="Rimpicciolisci">A−</button><button id="zp" aria-label="Ingrandisci">A+</button></div></header>
+<header><h1>Lancia File</h1><div class="zoom"><button id="inst" class="pri" hidden>Installa</button><button id="tb" aria-label="Temi e stili">Temi</button><button id="zm" aria-label="Rimpicciolisci">A−</button><button id="zp" aria-label="Ingrandisci">A+</button></div></header>
 <div id="status"><span class="dot" id="dot"></span><span id="st">Connessione…</span></div>
 
 <div id="stage">
@@ -113,10 +125,13 @@ footer{text-align:center;color:var(--mut);font-size:.8rem;margin-top:1.5rem}
 
 <section class="box"><h2>Ricevuti e inviati</h2><div id="log"><p class="mut" id="nolog">Ancora niente.</p></div></section>
 
-<section class="box" id="aspetto"><h2>Temi e stili</h2>
+<section class="box" id="installa"><h2>Installa l'app</h2>
+<p class="mut" id="instTxt"></p></section>
+
+<details class="box" id="aspetto"><summary><h2>Temi e stili</h2></summary>
 <div class="mut">Tema</div><div class="sw" id="temi"></div>
 <div class="mut" style="margin-top:.8rem">Stile</div><div class="sw" id="stili"></div>
-</section>
+</details>
 
 <section class="box"><h2>Collega i dispositivi</h2>
 <div class="grid">
@@ -136,6 +151,7 @@ footer{text-align:center;color:var(--mut);font-size:.8rem;margin-top:1.5rem}
 <script>
 {
 const $=s=>document.querySelector(s);
+const AND=window.LFAndroid||null;
 const LS={g(k,d){try{const v=localStorage.getItem(k);return v===null?d:v}catch(e){return d}},s(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
 const clean=s=>String(s||'').toLowerCase().replace(/[^a-z0-9]/g,'').slice(0,24);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -223,7 +239,8 @@ function finish(o){
  if(/^image\//.test(f.mime))pv=`<img src="${url}" alt="">`;
  else if(/^video\//.test(f.mime))pv=`<video src="${url}" controls playsinline></video>`;
  else if(/^audio\//.test(f.mime))pv=`<audio src="${url}" controls></audio>`;
- box.insertAdjacentHTML('beforeend',pv+`<div class="row"><a class="btn" href="${url}" download="${esc(f.name)}">Salva</a></div>`);
+ box.insertAdjacentHTML('beforeend',pv+(AND?'<div class="row"><button class="pri">Salva</button></div>':`<div class="row"><a class="btn" href="${url}" download="${esc(f.name)}">Salva</a></div>`));
+ if(AND){const sb=box.querySelector('.row button');sb.onclick=()=>saveAndroid(blob,f.name,sb)}
  try{const file=new File([blob],f.name,{type:blob.type});
   if(navigator.canShare&&navigator.canShare({files:[file]})){const b=document.createElement('button');b.textContent='Condividi / Salva in Foto';
    b.onclick=()=>navigator.share({files:[file]}).catch(()=>{});box.querySelector('.row').append(b)}}catch(_){}
@@ -236,7 +253,15 @@ function logRow(dir,name,size,who){
  d.innerHTML=`<div class="tx"><strong>${esc(name)}</strong><small>${dir==='in'?'da':'a'} ${esc(who)} · ${fmt(size)}</small><div class="bar"><i></i></div></div>`;
  $('#log').prepend(d);return d}
 function prog(r,p){const i=r.querySelector('.bar i');if(i)i.style.width=Math.min(100,p*100)+'%'}
+async function saveAndroid(blob,name,b){
+ b.disabled=true;b.textContent='Salvo…';const id=AND.begin(name,blob.type||'');if(!id){b.textContent='Errore nel salvataggio';b.disabled=false;return}
+ const CH=786432;
+ for(let o=0;o<blob.size;o+=CH){const u=new Uint8Array(await blob.slice(o,o+CH).arrayBuffer());let s='';
+  for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode.apply(null,u.subarray(i,i+32768));
+  if(!AND.chunk(id,btoa(s))){b.textContent='Errore nel salvataggio';return}b.textContent='Salvo… '+Math.round(o/blob.size*100)+'%'}
+ AND.end(id);b.textContent='Salvato in Download/LanciaFile ✓';toast('Salvato in Download/LanciaFile')}
 function copy(t,b){
+ if(AND){AND.copy(t);b.textContent='Copiato ✓';return}
  const ok=()=>{b.textContent='Copiato ✓'};
  const old=()=>{const ta=document.createElement('textarea');ta.value=t;document.body.append(ta);ta.select();try{document.execCommand('copy');ok()}catch(_){}ta.remove()};
  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(ok,old);else old()}
@@ -246,7 +271,8 @@ function gotText(t,who){
  d.querySelector('.txt').textContent=t;const b=d.querySelector('button');b.onclick=()=>copy(t,b);
  const u=t.trim();if(/^https?:\/\/\S+$/.test(u)){const a=document.createElement('a');a.className='btn';a.href=u;a.target='_blank';a.rel='noopener';a.textContent='Apri link';d.querySelector('.row').append(a)}
  $('#log').prepend(d);
- if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(()=>{b.textContent='Copiato ✓';toast('Testo ricevuto e già copiato: puoi incollarlo')},()=>toast('Testo ricevuto: tocca Copia e poi incolla'));
+ if(AND){AND.copy(t);b.textContent='Copiato ✓';toast('Testo ricevuto e già copiato: puoi incollarlo')}
+ else if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t).then(()=>{b.textContent='Copiato ✓';toast('Testo ricevuto e già copiato: puoi incollarlo')},()=>toast('Testo ricevuto: tocca Copia e poi incolla'));
  else toast('Testo ricevuto: tocca Copia e poi incolla');
 }
 
@@ -346,6 +372,7 @@ document.addEventListener('paste',e=>{
  const t=cd.getData('text');if(t){e.preventDefault();sendText(t)}});
 $('#sendTxt').onclick=()=>{sendText($('#txt').value)};
 $('#sendClip').onclick=async()=>{
+ if(AND)return sendText(AND.paste());
  try{
   if(navigator.clipboard&&navigator.clipboard.read){
    const items=await navigator.clipboard.read(),fs=[];let text='';
@@ -373,7 +400,7 @@ window.addEventListener('hashchange',()=>{const r=clean(decodeURIComponent(locat
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&!joining&&(!peer||peer.disconnected||peer.destroyed))start()});
 
 /* temi e stili */
-$('#tb').onclick=()=>$('#aspetto').scrollIntoView({behavior:'smooth'});
+$('#tb').onclick=()=>{const a=$('#aspetto');a.open=true;a.scrollIntoView({behavior:'smooth'})};
 const TEMI=[['auto','Automatico',['#0d2230','#e7f2f7','#ff6a3d']],['notte','Notte',['#0d2230','#123246','#ff6a3d']],['giorno','Giorno',['#e7f2f7','#fff','#ff6a3d']],
  ['applec','Apple chiaro',['#f2f2f7','#fff','#007aff']],['apples','Apple scuro',['#000','#1c1c1e','#0a84ff']],['oceano','Oceano',['#04304a','#0b4566','#00c2c7']],
  ['tramonto','Tramonto',['#2b1330','#3d1d44','#ff8a3d']],['bosco','Bosco',['#eef3e8','#fff','#3f7d3a']],['caramella','Caramella',['#fff0f6','#fff','#ff4fa3']],
@@ -389,6 +416,19 @@ $('#stili').innerHTML=STILI.map(([v,n])=>`<button data-v="${v}">${n}</button>`).
 $('#temi').onclick=e=>{const b=e.target.closest('button');if(b){tema=b.dataset.v;applyLook()}};
 $('#stili').onclick=e=>{const b=e.target.closest('button');if(b){stile=b.dataset.v;applyLook()}};
 applyLook();
+
+/* installazione */
+const ua=navigator.userAgent,ios=/iPhone|iPad/.test(ua)||(/Macintosh/.test(ua)&&navigator.maxTouchPoints>1);
+const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+let dp=null;
+$('#instTxt').innerHTML=standalone?'L\'app è installata ✓':ios?'Su iPhone e iPad: apri questa pagina con <b>Safari</b>, tocca il tasto <b>Condividi</b> (il quadrato con la freccia) e poi <b>Aggiungi alla schermata Home</b>.'
+ :/Android/.test(ua)?'Su Android: premi <b>Installa</b> in alto, oppure apri il menu ⋮ di Chrome e scegli <b>Installa app</b> / <b>Aggiungi a schermata Home</b>.'
+ :/Safari/.test(ua)&&!/Chrome/.test(ua)?'Sul Mac con Safari: menu <b>File → Aggiungi al Dock</b>.':'Sul Mac con Chrome: premi <b>Installa</b> in alto, oppure l\'icona di installazione nella barra degli indirizzi.';
+if(standalone||AND)$('#installa').hidden=true;
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();dp=e;$('#inst').hidden=false});
+$('#inst').onclick=async()=>{if(!dp)return;dp.prompt();try{await dp.userChoice}catch(_){}dp=null;$('#inst').hidden=true};
+window.addEventListener('appinstalled',()=>{$('#inst').hidden=true;toast('App installata ✓')});
+if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 
 applyZ();drawStack();render();showRoom();start();
 }
