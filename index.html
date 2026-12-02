@@ -26,10 +26,10 @@
 /* stili */
 [data-s=squadrato] :is(button:not(.dev),.btn,.box,#stage,#stack,textarea,input,.txt,#qr,.item img,.item video){border-radius:.25rem}
 [data-s=squadrato] .dev .ic{border-radius:.5rem}
-[data-s=vetro] body{background:radial-gradient(circle at 15% 10%,var(--acc),transparent 45%),radial-gradient(circle at 90% 60%,var(--ok),transparent 40%),var(--bg) fixed}
-[data-s=vetro] :is(.box,#stage){background-color:color-mix(in srgb,var(--bg2) 55%,transparent);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);border-color:color-mix(in srgb,var(--ink) 18%,transparent)}
-[data-s=vetro] #stage{background-image:repeating-radial-gradient(circle at 50% 50%,transparent 0 3.4rem,color-mix(in srgb,var(--ink) 15%,transparent) 3.4rem calc(3.4rem + 1px))}
-[data-s=vetro] button:not(.pri,.dev){background:color-mix(in srgb,var(--bg2) 50%,transparent)}
+[data-s=vetro] :is(.box,#stage,.sheet){background:linear-gradient(160deg,color-mix(in srgb,#fff 16%,transparent),color-mix(in srgb,#fff 4%,transparent)),var(--bg2);border:1.5px solid color-mix(in srgb,#fff 55%,transparent);box-shadow:inset 0 1px 0 color-mix(in srgb,#fff 70%,transparent),0 .4rem 1.2rem rgba(0,0,0,.18)}
+[data-s=vetro] #stage{background-image:linear-gradient(160deg,color-mix(in srgb,#fff 12%,transparent),transparent),repeating-radial-gradient(circle at 50% 50%,transparent 0 3.4rem,color-mix(in srgb,var(--ink) 15%,transparent) 3.4rem calc(3.4rem + 1px))}
+[data-s=vetro] button:not(.pri,.dev),[data-s=vetro] .btn,[data-s=vetro] :is(textarea,input){background:color-mix(in srgb,#fff 12%,var(--bg2));border:1.5px solid color-mix(in srgb,#fff 50%,transparent);box-shadow:inset 0 1px 0 color-mix(in srgb,#fff 60%,transparent)}
+[data-s=vetro] #stack{-webkit-backdrop-filter:none;backdrop-filter:none}
 [data-s=giocoso] body{font-family:ui-rounded,"SF Pro Rounded","Arial Rounded MT Bold","Nunito","Trebuchet MS",sans-serif}
 [data-s=giocoso] :is(button:not(.dev),.btn,.box,#stage,textarea,input){border-width:2px;border-color:var(--ink);border-radius:1.4rem}
 [data-s=giocoso] :is(button:not(.dev),.btn,.box){box-shadow:.25rem .25rem 0 var(--ink)}
