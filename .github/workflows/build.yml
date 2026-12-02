@@ -1,0 +1,65 @@
+name: Build Lancia File
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: build
+  cancel-in-progress: true
+
+jobs:
+  web:
+    name: Pubblica l'app web
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Estrai lo zip
+        run: unzip -o LanciaFile.zip -d src
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: src/web
+      - id: deploy
+        uses: actions/deploy-pages@v4
+
+  apk:
+    name: Crea l'APK Android
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Estrai lo zip
+        run: unzip -o LanciaFile.zip -d src
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+      - name: Indirizzo dell'app
+        run: |
+          OWNER=$(echo "${{ github.repository_owner }}" | tr 'A-Z' 'a-z')
+          REPO="${{ github.event.repository.name }}"
+          sed -i "s#__URL__#https://$OWNER.github.io/$REPO/#" src/android/app/src/main/java/it/lanciafile/MainActivity.java
+          grep -n 'static final String URL' src/android/app/src/main/java/it/lanciafile/MainActivity.java
+      - name: Compila
+        working-directory: src/android
+        run: gradle assembleRelease --no-daemon --stacktrace
+      - name: Rinomina
+        run: cp src/android/app/build/outputs/apk/release/app-release.apk LanciaFile.apk
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ github.run_number }}
+          name: Lancia File ${{ github.run_number }}
+          body: APK di Lancia File per Android. App web su https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
+          files: LanciaFile.apk
