@@ -50,7 +50,7 @@ details[open] summary{margin-bottom:.5rem}
 @media(min-width:700px){#set{align-items:center}.sheet{border-radius:1.4rem}}
 .shead{display:flex;align-items:center;justify-content:space-between}.shead h2{font-size:1.4rem;margin:0}
 .chk{display:flex;align-items:center;gap:.6rem;margin-top:.9rem;color:var(--ink);font-size:1rem}
-.chk input{width:1.3rem;height:1.3rem;margin:0;accent-color:var(--acc)}
+.chk input{flex:none;width:1.4rem;height:1.4rem;padding:0;margin:0;accent-color:var(--acc)}
 .shr .btn,.shr button{padding:.4rem .8rem .4rem .45rem}
 .ico{display:inline-grid;place-items:center;width:1.6rem;height:1.6rem;border-radius:50%;color:#fff;font-weight:800;font-size:.85rem;flex:none}
 .sw{display:flex;flex-wrap:wrap;gap:.5rem}
@@ -126,7 +126,7 @@ footer{text-align:center;color:var(--mut);font-size:.8rem;margin-top:1.5rem}
   <div id="me"></div>
   <div id="empty">Apri questa pagina sugli altri dispositivi con lo stesso codice stanza (sotto).</div>
 </div>
-<p class="mut">Trascina la pila e <b>lanciala</b> verso un dispositivo, oppure tocca un dispositivo. Sul Mac puoi anche trascinare i file dal Finder sopra un dispositivo.</p>
+<p class="mut">Trascina la pila e <b>lanciala</b> verso un dispositivo, oppure tocca un dispositivo. Puoi anche <b>trascinare i dispositivi</b> dove si trovano davvero. Sul Mac puoi anche trascinare i file dal Finder sopra un dispositivo.</p>
 <div class="row"><button class="pri" id="pick">Scegli file</button><button id="all">Invia a tutti</button><button id="clear">Svuota pila</button></div>
 <input type="file" id="file" multiple hidden>
 
@@ -171,6 +171,11 @@ footer{text-align:center;color:var(--mut);font-size:.8rem;margin-top:1.5rem}
   <p class="mut" id="dlTxt"></p>
   <div class="row" id="dlBtns"><button class="pri" id="dlPick">Scegli cartella</button><button id="dlReset">Usa quella predefinita</button></div>
   <label class="chk" id="autoL"><input type="checkbox" id="auto"> Salva automaticamente i file ricevuti</label>
+ </details>
+ <details class="box"><summary><h2>Posizione dei dispositivi</h2></summary>
+  <p class="mut">Nella pagina principale <b>trascina</b> ogni dispositivo nel punto in cui si trova davvero rispetto a te. La posizione resta salvata.</p>
+  <label class="chk"><input type="checkbox" id="cmp"> Ruota con la bussola (telefono e tablet): girandoti, i dispositivi restano nella loro direzione reale</label>
+  <div class="row"><button id="posReset">Rimetti in ordine automatico</button></div>
  </details>
  <details class="box"><summary><h2>Temi e stili</h2></summary>
   <div class="mut">Tema</div><div class="sw" id="temi"></div>
@@ -354,13 +359,38 @@ function drawStack(){
  if(/^image\//.test(f.type)){s._u=URL.createObjectURL(f);h=`<img src="${s._u}" alt="">`}else h=`<span>${esc(f.name)}</span>`;
  s.innerHTML=h+`<b>${sel.length}</b>`}
 const ANG=[0,180,-90,90,-40,-140,40,140];
+let POS={};try{POS=JSON.parse(LS.g('lf_pos','{}'))||{}}catch(_){POS={}}
+let head=0,cmpOn=LS.g('lf_cmp','0')==='1';
+function placeDevs(){let i=0;
+ document.querySelectorAll('#stage .dev').forEach(b=>{if(b._drag)return;const o=conns.get(b.dataset.id);if(!o)return;
+  const p=POS[o.name];let a,r;if(p){a=(p.a-(cmpOn?head:0))*Math.PI/180;r=p.r}else{a=ANG[i%8]*Math.PI/180;r=1}i++;
+  b.style.left=(50+34*r*Math.cos(a))+'%';b.style.top=(50+33*r*Math.sin(a))+'%'})}
 function render(){
- const st=$('#stage');st.querySelectorAll('.dev').forEach(e=>e.remove());let i=0;
- conns.forEach((o,id)=>{const a=ANG[i++%8]*Math.PI/180,b=document.createElement('button');
-  b.className='dev';b.dataset.id=id;b.style.left=(50+34*Math.cos(a))+'%';b.style.top=(50+33*Math.sin(a))+'%';
+ const st=$('#stage');st.querySelectorAll('.dev').forEach(e=>e.remove());
+ conns.forEach((o,id)=>{const b=document.createElement('button');b.className='dev';b.dataset.id=id;
   b.innerHTML=`<span class="ic">${ICON[o.kind]}</span><span class="nm"></span>`;b.querySelector('.nm').textContent=o.name;
-  b.onclick=()=>tapDev(id);st.append(b)});
- $('#empty').hidden=conns.size>0;$('#me').textContent='Tu: '+myName;status()}
+  let d0=null;
+  b.addEventListener('pointerdown',e=>{d0={x:e.clientX,y:e.clientY};b._moved=false;try{b.setPointerCapture(e.pointerId)}catch(_){}});
+  b.addEventListener('pointermove',e=>{if(!d0)return;if(!b._drag&&Math.hypot(e.clientX-d0.x,e.clientY-d0.y)<10)return;
+   b._drag=b._moved=true;const r=st.getBoundingClientRect();
+   b.style.left=Math.min(92,Math.max(8,(e.clientX-r.left)/r.width*100))+'%';b.style.top=Math.min(90,Math.max(10,(e.clientY-r.top)/r.height*100))+'%'});
+  const up=()=>{d0=null;if(!b._drag)return;b._drag=false;
+   const dx=(parseFloat(b.style.left)-50)/34,dy=(parseFloat(b.style.top)-50)/33;
+   POS[o.name]={a:Math.atan2(dy,dx)*180/Math.PI+(cmpOn?head:0),r:Math.min(1,Math.max(.45,Math.hypot(dx,dy)))};
+   LS.s('lf_pos',JSON.stringify(POS));placeDevs();toast(o.name+' sistemato qui')};
+  b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up);
+  b.onclick=()=>{if(b._moved){b._moved=false;return}tapDev(id)};st.append(b)});
+ placeDevs();$('#empty').hidden=conns.size>0;$('#me').textContent='Tu: '+myName;status()}
+/* bussola */
+function onOri(e){let h=null;
+ if(typeof e.webkitCompassHeading==='number')h=e.webkitCompassHeading;else if(e.absolute&&e.alpha!=null)h=360-e.alpha;
+ if(h==null)return;h=(h+((screen.orientation&&screen.orientation.angle)||0))%360;
+ let df=Math.abs(h-head);if(df>180)df=360-df;if(df>2){head=h;if(cmpOn)placeDevs()}}
+let cmpListen=false;
+async function startCompass(ask){
+ if(typeof DeviceOrientationEvent!=='undefined'&&typeof DeviceOrientationEvent.requestPermission==='function'){
+  if(!ask)return false;try{if((await DeviceOrientationEvent.requestPermission())!=='granted'){toast('Permesso bussola negato');return false}}catch(_){return false}}
+ if(!cmpListen){window.addEventListener('deviceorientationabsolute',onOri);window.addEventListener('deviceorientation',onOri);cmpListen=true}return true}
 function tapDev(id){const o=conns.get(id);if(!o)return;if(!sel.length){pickFor=id;$('#file').click();return}throwTo(o)}
 function hot(el){document.querySelectorAll('.dev.hot').forEach(x=>{if(x!==el)x.classList.remove('hot')});if(el)el.classList.add('hot')}
 function devAt(x,y){return[...document.querySelectorAll('.dev')].find(el=>{const r=el.getBoundingClientRect();return x>=r.left&&x<=r.right&&y>=r.top&&y<=r.bottom})||null}
@@ -506,6 +536,11 @@ $('#gear').onclick=()=>openSet(true);$('#setX').onclick=()=>openSet(false);
 $('#set').onclick=e=>{if(e.target.id==='set')openSet(false)};
 document.addEventListener('keydown',e=>{if(e.key==='Escape')openSet(false)});
 showFolder();
+$('#cmp').checked=cmpOn;
+$('#cmp').onchange=async()=>{cmpOn=$('#cmp').checked;if(cmpOn&&!(await startCompass(true))){cmpOn=false;$('#cmp').checked=false}LS.s('lf_cmp',cmpOn?'1':'0');
+ if(cmpOn)toast('Bussola attiva: ora sistema i dispositivi tenendo il telefono davanti a te');placeDevs()};
+$('#posReset').onclick=()=>{POS={};LS.s('lf_pos','{}');placeDevs();toast('Posizioni automatiche')};
+if(cmpOn)startCompass(false).then(ok=>{if(!ok)document.addEventListener('click',()=>startCompass(true),{once:true})});
 
 /* file condivisi da altre app */
 const u8=b=>{const s=atob(b),u=new Uint8Array(s.length);for(let k=0;k<s.length;k++)u[k]=s.charCodeAt(k);return u};
