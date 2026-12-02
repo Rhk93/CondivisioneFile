@@ -24,11 +24,21 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Estrai lo zip
-        run: unzip -o LanciaFile.zip -d src
+        run: |
+          ZIP=$(ls *.zip | head -1)
+          echo "Zip trovato: $ZIP"
+          unzip -o "$ZIP" -d src
+          rm -rf src/__MACOSX
+          WEB=$(dirname "$(find src -name index.html -not -path '*/android/*' | head -1)")
+          MA=$(find src -name MainActivity.java | head -1)
+          echo "WEB=$WEB" >> $GITHUB_ENV
+          echo "MA=$MA" >> $GITHUB_ENV
+          echo "AND=${MA%/app/src/main/java/it/lanciafile/MainActivity.java}" >> $GITHUB_ENV
+          find src -maxdepth 3 -not -path '*/res/*' | head -40
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: src/web
+          path: ${{ env.WEB }}
       - id: deploy
         uses: actions/deploy-pages@v4
 
@@ -38,7 +48,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Estrai lo zip
-        run: unzip -o LanciaFile.zip -d src
+        run: |
+          ZIP=$(ls *.zip | head -1)
+          echo "Zip trovato: $ZIP"
+          unzip -o "$ZIP" -d src
+          rm -rf src/__MACOSX
+          WEB=$(dirname "$(find src -name index.html -not -path '*/android/*' | head -1)")
+          MA=$(find src -name MainActivity.java | head -1)
+          echo "WEB=$WEB" >> $GITHUB_ENV
+          echo "MA=$MA" >> $GITHUB_ENV
+          echo "AND=${MA%/app/src/main/java/it/lanciafile/MainActivity.java}" >> $GITHUB_ENV
+          find src -maxdepth 3 -not -path '*/res/*' | head -40
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -50,13 +70,14 @@ jobs:
         run: |
           OWNER=$(echo "${{ github.repository_owner }}" | tr 'A-Z' 'a-z')
           REPO="${{ github.event.repository.name }}"
-          sed -i "s#__URL__#https://$OWNER.github.io/$REPO/#" src/android/app/src/main/java/it/lanciafile/MainActivity.java
-          grep -n 'static final String URL' src/android/app/src/main/java/it/lanciafile/MainActivity.java
+          if [ -z "$MA" ]; then echo "::error::Nello zip manca la parte Android: carica il LanciaFile.zip nuovo (deve contenere le cartelle web e android)"; exit 1; fi
+          sed -i "s#__URL__#https://$OWNER.github.io/$REPO/#" "$MA"
+          grep -n 'static final String URL' "$MA"
       - name: Compila
-        working-directory: src/android
+        working-directory: ${{ env.AND }}
         run: gradle assembleRelease --no-daemon --stacktrace
       - name: Rinomina
-        run: cp src/android/app/build/outputs/apk/release/app-release.apk LanciaFile.apk
+        run: cp "$AND/app/build/outputs/apk/release/app-release.apk" LanciaFile.apk
       - uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ github.run_number }}
